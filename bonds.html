@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Baltic Bonds — Investment Analysis Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg-primary: #0a0c10;
+  --bg-secondary: #111318;
+  --bg-tertiary: #181b22;
+  --bg-row-hover: #1a1e28;
+  --border: #1e2230;
+  --border-light: #262b3a;
+  --text-primary: #e8eaf0;
+  --text-secondary: #8b90a0;
+  --text-muted: #555a6e;
+  --accent-green: #34d399;
+  --accent-green-dim: #1a3a2e;
+  --accent-red: #f87171;
+  --accent-red-dim: #3a1a1a;
+  --accent-blue: #60a5fa;
+  --accent-amber: #fbbf24;
+  --accent-purple: #a78bfa;
+  --corp-badge: #2563eb;
+  --gov-badge: #059669;
+  --fn-badge: #d97706;
+  --fnf-badge: #7c3aed;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  min-height: 100vh;
+  overflow-x: auto;
+}
+
+.header {
+  padding: 28px 32px 20px;
+  border-bottom: 1px solid var(--border);
+  background: linear-gradient(180deg, #0e1018 0%, var(--bg-primary) 100%);
+}
+
+.header-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.header h1 {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  color: var(--text-primary);
+}
+
+.header h1 span {
+  color: var(--accent-blue);
+}
+
+.header-sub {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 4px;
+  font-family: 'JetBrains Mono', monospace;
+}
+
+.controls {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.search-box {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 12px;
+  color: var(--text-primary);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  width: 200px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.search-box:focus { border-color: var(--accent-blue); }
+.search-box::placeholder { color: var(--text-muted); }
+
+.filter-btn {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 14px;
+  color: var(--text-secondary);
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.filter-btn:hover { border-color: var(--border-light); color: var(--text-primary); }
+.filter-btn.active { background: var(--accent-blue); border-color: var(--accent-blue); color: #fff; }
+
+.stats-bar {
+  display: flex;
+  gap: 24px;
+  padding: 14px 32px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-secondary);
+  overflow-x: auto;
+}
+
+.stat-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: fit-content;
+}
+
+.stat-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--text-muted);
+}
+
+.stat-value {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.table-wrapper {
+  overflow-x: auto;
+  overflow-y: auto;
+  max-height: calc(100vh - 180px);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 2400px;
+  font-size: 12px;
+}
+
+thead {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+thead th {
+  background: var(--bg-tertiary);
+  border-bottom: 2px solid var(--border-light);
+  padding: 10px 10px;
+  text-align: right;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.15s;
+  position: relative;
+}
+
+thead th:hover { color: var(--text-secondary); }
+thead th.sorted { color: var(--accent-blue); }
+
+thead th:first-child,
+thead th:nth-child(2) {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  z-index: 11;
+}
+
+thead th:nth-child(2) {
+  left: 52px;
+}
+
+.sort-arrow {
+  font-size: 9px;
+  margin-left: 3px;
+  opacity: 0.6;
+}
+
+/* Column group headers */
+.col-group-row th {
+  background: var(--bg-primary);
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+  font-size: 9px;
+  padding: 6px 10px;
+  color: var(--text-muted);
+  letter-spacing: 1px;
+}
+
+.col-group-row .grp-market { color: var(--text-secondary); }
+.col-group-row .grp-price { color: var(--accent-blue); }
+.col-group-row .grp-yield { color: var(--accent-green); }
+.col-group-row .grp-call { color: var(--accent-amber); }
+.col-group-row .grp-trade { color: var(--accent-purple); }
+
+tbody tr {
+  border-bottom: 1px solid var(--border);
+  transition: background 0.1s;
+}
+tbody tr:hover { background: var(--bg-row-hover); }
+
+tbody td {
+  padding: 8px 10px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  text-align: right;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+tbody td:first-child,
+tbody td:nth-child(2) {
+  text-align: left;
+  position: sticky;
+  z-index: 5;
+  background: var(--bg-primary);
+}
+
+tbody td:first-child { left: 0; }
+tbody td:nth-child(2) { left: 52px; }
+
+tbody tr:hover td:first-child,
+tbody tr:hover td:nth-child(2) {
+  background: var(--bg-row-hover);
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  font-family: 'JetBrains Mono', monospace;
+}
+.badge-corp { background: rgba(37,99,235,0.15); color: #60a5fa; }
+.badge-gov { background: rgba(5,150,105,0.15); color: #34d399; }
+.badge-fn { background: rgba(217,119,6,0.15); color: #fbbf24; }
+.badge-fnf { background: rgba(124,58,237,0.15); color: #a78bfa; }
+
+.bond-name {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ticker-cell {
+  font-size: 11px;
+  color: var(--accent-blue);
+  font-weight: 500;
+}
+
+.yield-cell {
+  font-weight: 600;
+}
+.yield-positive { color: var(--accent-green); }
+.yield-negative { color: var(--accent-red); }
+.yield-high { color: var(--accent-amber); }
+
+.na-cell { color: var(--text-muted); font-size: 10px; }
+
+.maturity-near { color: var(--accent-amber); }
+.maturity-mid { color: var(--text-secondary); }
+.maturity-far { color: var(--accent-purple); }
+
+.coupon-high { color: var(--accent-green); font-weight: 600; }
+
+.spread-cell { color: var(--accent-purple); font-weight: 500; }
+
+.no-data { text-align: center; padding: 40px; color: var(--text-muted); font-size: 14px; }
+
+/* Tooltip */
+.tooltip-container { position: relative; }
+.tooltip-container .tooltip-text {
+  visibility: hidden;
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+  border: 1px solid var(--border-light);
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-size: 11px;
+  position: absolute;
+  bottom: 125%;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  z-index: 100;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+}
+.tooltip-container:hover .tooltip-text { visibility: visible; }
+
+/* Footer */
+.footer {
+  padding: 12px 32px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-secondary);
+  font-size: 10px;
+  color: var(--text-muted);
+  font-family: 'JetBrains Mono', monospace;
+  display: flex;
+  justify-content: space-between;
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <div>
+      <h1>Baltic Bonds <span>Analytics</span></h1>
+      <div class="header-sub">Nasdaq Baltic · Last update: 09.02.2026 · YTM & YTC calculations</div>
+    </div>
+    <div class="controls">
+      <input type="text" class="search-box" id="searchInput" placeholder="Search name / ticker..." />
+      <button class="filter-btn active" data-filter="all">All</button>
+      <button class="filter-btn" data-filter="corp">Corporate</button>
+      <button class="filter-btn" data-filter="gov">Government</button>
+      <button class="filter-btn" data-filter="fn">First North</button>
+    </div>
+  </div>
+</div>
+
+<div class="stats-bar" id="statsBar">
+  <div class="stat-item"><span class="stat-label">Total Issues</span><span class="stat-value" id="statTotal">—</span></div>
+  <div class="stat-item"><span class="stat-label">Avg Coupon</span><span class="stat-value" id="statCoupon">—</span></div>
+  <div class="stat-item"><span class="stat-label">Avg YTM (Bid)</span><span class="stat-value" id="statYtmBid">—</span></div>
+  <div class="stat-item"><span class="stat-label">Avg YTM (Ask)</span><span class="stat-value" id="statYtmAsk">—</span></div>
+  <div class="stat-item"><span class="stat-label">Median Maturity</span><span class="stat-value" id="statMaturity">—</span></div>
+  <div class="stat-item"><span class="stat-label">Bid-Ask Spread (avg)</span><span class="stat-value" id="statSpread">—</span></div>
+  <div class="stat-item"><span class="stat-label">With Bid+Ask</span><span class="stat-value" id="statQuoted">—</span></div>
+</div>
+
+<div class="table-wrapper">
+  <table id="bondTable">
+    <thead>
+      <tr class="col-group-row">
+        <th colspan="2" class="grp-market">BOND</th>
+        <th colspan="5" class="grp-market">INSTRUMENT</th>
+        <th colspan="5" class="grp-price">PRICING</th>
+        <th colspan="3" class="grp-yield">YIELD TO MATURITY</th>
+        <th colspan="4" class="grp-call">YIELD TO CALL</th>
+        <th colspan="3" class="grp-trade">TRADING</th>
+      </tr>
+      <tr>
+        <th style="min-width:50px" data-col="type">Type</th>
+        <th style="min-width:220px" data-col="name">Name</th>
+        <th data-col="ticker">Ticker</th>
+        <th data-col="coupon">Coupon %</th>
+        <th data-col="maturity">Maturity</th>
+        <th data-col="yearsToMat">Yrs to Mat</th>
+        <th data-col="nominal">Nominal</th>
+        <th data-col="accrued">Accrued %</th>
+        <th data-col="bidClean">Bid Clean</th>
+        <th data-col="askClean">Ask Clean</th>
+        <th data-col="bidDirty">Bid Dirty</th>
+        <th data-col="askDirty">Ask Dirty</th>
+        <th data-col="ytmBid" class="sorted">YTM Bid %</th>
+        <th data-col="ytmAsk">YTM Ask %</th>
+        <th data-col="bidAskSpread">Spread bp</th>
+        <th data-col="callDate">Call Date</th>
+        <th data-col="yearsToCall">Yrs to Call</th>
+        <th data-col="ytcBid">YTC Bid %</th>
+        <th data-col="ytcAsk">YTC Ask %</th>
+        <th data-col="trades">Trades</th>
+        <th data-col="turnover">Turnover €</th>
+        <th data-col="market">Market</th>
+      </tr>
+    </thead>
+    <tbody id="bondTableBody">
+    </tbody>
+  </table>
+</div>
+
+<div class="footer">
+  <span>YTM/YTC calculated using Newton-Raphson iterative method · Settlement T+2 assumed · Call dates estimated from typical Baltic bond structures</span>
+  <span id="footerCount"></span>
+</div>
+
+<script>
+// ==================== BOND DATA ====================
+const TODAY = new Date(2026, 1, 9); // Feb 9, 2026
+
+const rawBonds = [
+  // ===== CORPORATE BONDS =====
+  {name:"Atsin.energ.investicijos 5% 4Y b",ticker:"AEIB050025A",coupon:8.5,maturity:"2026-06-15",nominal:500,accrued:1.345833,ask:null,bid:null,askD:null,bidD:null,trades:0,turnover:0,issued:"2021-12-14",market:"VLN",type:"corp",callable:false},
+  {name:"Storent Holding 10% 2.5Y bond",ticker:"STOH100026A",coupon:10,maturity:"2026-09-21",nominal:100,accrued:1.388889,ask:101.74,bid:99.5,askD:103.128889,bidD:100.888889,trades:0,turnover:0,issued:"2024-03-21",market:"RIG",type:"corp",callable:false},
+  {name:"IuteCredit Finance 5Y bond",ticker:"IUTE110026A",coupon:11,maturity:"2026-10-06",nominal:100,accrued:3.868132,ask:101,bid:100.075,askD:104.868132,bidD:103.943132,trades:1,turnover:105,issued:"2021-10-06",market:"TLN",type:"corp",callable:true,callDate:"2025-10-06"},
+  {name:"Tewox 8.5% 2Y bond",ticker:"TWXB085026A",coupon:8.5,maturity:"2026-10-06",nominal:1000,accrued:2.989011,ask:102,bid:99,askD:104.989011,bidD:101.989011,trades:0,turnover:0,issued:"2024-09-06",market:"VLN",type:"corp",callable:false},
+  {name:"Altum 0.443% 5Y bond",ticker:"ALTM004426A",coupon:0.443,maturity:"2026-10-08",nominal:1000,accrued:0.152926,ask:null,bid:98.45,askD:null,bidD:98.602926,trades:0,turnover:0,issued:"2021-10-08",market:"RIG",type:"corp",callable:false},
+  {name:"Pro Kapital Grupp 9.00% bond",ticker:"PKGB080024A",coupon:9,maturity:"2026-10-31",nominal:2.38,accrued:0.65,ask:null,bid:null,askD:null,bidD:null,trades:0,turnover:0,issued:"2020-05-27",market:"TLN",type:"corp",callable:false},
+  {name:"Atsin.energ.investicijos 8.5% 1Y",ticker:"AEIB085026A",coupon:8.5,maturity:"2026-12-04",nominal:1000,accrued:2.324586,ask:101.499,bid:null,askD:103.823586,bidD:null,trades:0,turnover:0,issued:"2025-11-04",market:"VLN",type:"corp",callable:false},
+  {name:"Kvartalas 8% 2Y bond",ticker:"KVRTB080026A",coupon:8,maturity:"2026-12-19",nominal:100,accrued:1.186813,ask:101.5,bid:100.75,askD:102.686813,bidD:101.936813,trades:0,turnover:0,issued:"2024-12-19",market:"VLN",type:"corp",callable:false},
+  {name:"AST 0.5% 5.25Y green bond",ticker:"ASTB005027A",coupon:0.5,maturity:"2027-01-20",nominal:1000,accrued:0.030137,ask:null,bid:97.15,askD:null,bidD:97.180137,trades:0,turnover:0,issued:"2021-10-20",market:"RIG",type:"corp",callable:false},
+  {name:"Amber Beverage Group Holding 4Y",ticker:"AMBEFLOT27A",coupon:9.522,maturity:"2027-03-31",nominal:1000,accrued:1.08445,ask:71.1,bid:50,askD:72.18445,bidD:51.08445,trades:0,turnover:0,issued:"2023-04-21",market:"RIG",type:"corp",callable:false},
+  {name:"Grenardi Group 10% 3Y bond",ticker:"GREG100027A",coupon:10,maturity:"2027-04-16",nominal:100,accrued:0.305556,ask:102.71,bid:102.4,askD:103.015556,bidD:102.705556,trades:0,turnover:0,issued:"2024-04-19",market:"RIG",type:"corp",callable:false},
+  {name:"Latvenergo 2.42% 5Y green bond",ticker:"ELEK024227A",coupon:2.42,maturity:"2027-05-05",nominal:1000,accrued:1.869699,ask:null,bid:99.1,askD:null,bidD:100.969699,trades:0,turnover:0,issued:"2022-05-05",market:"RIG",type:"corp",callable:false},
+  {name:"PN Project 10% 2Y bond",ticker:"PNP100027A",coupon:10,maturity:"2027-06-04",nominal:1000,accrued:1.890411,ask:101,bid:100,askD:102.890411,bidD:101.890411,trades:3,turnover:14265,issued:"2025-06-04",market:"RIG",type:"corp",callable:false},
+  {name:"EPSO-G 3.117% 5Y bond",ticker:"EPSO0311727A",coupon:3.117,maturity:"2027-06-08",nominal:1000,accrued:2.117852,ask:null,bid:null,askD:null,bidD:null,trades:0,turnover:0,issued:"2022-06-08",market:"VLN",type:"corp",callable:false},
+  {name:"Invalda INVL 7% 3Y bond",ticker:"IVLB070027A",coupon:7,maturity:"2027-06-14",nominal:1000,accrued:1.108333,ask:null,bid:null,askD:null,bidD:null,trades:0,turnover:0,issued:"2024-06-14",market:"VLN",type:"corp",callable:false},
+  {name:"Valst. inv. kap. 2.826% 5Y bond",ticker:"VIKA0282627A",coupon:2.826,maturity:"2027-06-30",nominal:1000,accrued:1.749797,ask:null,bid:null,askD:null,bidD:null,trades:0,turnover:0,issued:"2022-06-30",market:"VLN",type:"corp",callable:false},
+  {name:"Ignitis grupe 2% 10Y green bond",ticker:"IGNB020027A",coupon:2,maturity:"2027-07-14",nominal:1000,accrued:1.161644,ask:null,bid:99.018735,askD:null,bidD:100.180379,trades:0,turnover:0,issued:"2017-07-14",market:"VLN",type:"corp",callable:false},
+  {name:"Grenardi Group 10% 3Y bond B",ticker:"GREG100027B",coupon:10,maturity:"2027-08-30",nominal:100,accrued:0.305556,ask:102.25,bid:null,askD:102.555556,bidD:null,trades:1,turnover:305,issued:"2024-08-30",market:"RIG",type:"corp",callable:false},
+  {name:"Longo Group 10.00% 3Y bond",ticker:"LNGB100027A",coupon:10,maturity:"2027-11-30",nominal:100,accrued:0.305556,ask:106,bid:102,askD:106.305556,bidD:102.305556,trades:0,turnover:0,issued:"2024-11-29",market:"RIG",type:"corp",callable:false},
+  {name:"Atsin.energ.investicijos 8% 2.5Y",ticker:"AEIB080027A",coupon:8,maturity:"2027-12-13",nominal:1000,accrued:1.318681,ask:null,bid:null,askD:null,bidD:null,trades:0,turnover:0,issued:"2025-06-13",market:"VLN",type:"corp",callable:false},
+  {name:"Admiral Markets 8% subord. bond",ticker:"ADMB080027A",coupon:8,maturity:"2027-12-28",nominal:100,accrued:0.955556,ask:100.2,bid:89.9,askD:101.155556,bidD:90.855556,trades:0,turnover:0,issued:"2017-12-28",market:"TLN",type:"corp",callable:true,callDate:"2025-12-28"},
+  {name:"PRFoods 6.25% bond",ticker:"PRFB062525A",coupon:0,maturity:"2028-03-31",nominal:100,accrued:0,ask:null,bid:null,askD:40,bidD:36,trades:0,turnover:0,issued:"2020-01-22",market:"TLN",type:"corp",callable:false},
+  {name:"Baltic Horizon Fund 5Y bond",ticker:"NHCBFLO28A",coupon:10.04,maturity:"2028-05-08",nominal:45238.09,accrued:0.082521,ask:null,bid:null,askD:null,bidD:null,trades:0,turnover:0,issued:"2023-05-08",market:"TLN",type:"corp",callable:false},
+  {name:"Latvenergo 0.5% 7Y green bond",ticker:"ELEK005028A",coupon:0.5,maturity:"2028-05-17",nominal:1000,accrued:0.369863,ask:null,bid:null,askD:null,bidD:null,trades:0,turnover:0,issued:"2021-05-17",market:"RIG",type:"corp",callable:false},
+  {name:"Liven 10.5% 4Y green bond",ticker:"LVNB105028A",coupon:10.5,maturity:"2028-05-23",nominal:1000,accrued:2.275,ask:104.5,bid:103,askD:106.775,bidD:105.275,trades:0,turnover:0,issued:"2024-05-23",market:"TLN",type:"corp",callable:false},
+  {name:"Eesti Energia 5.00% 3Y bond",ticker:"ESTE050028A",coupon:5,maturity:"2028-06-04",nominal:100,accrued:0.930556,ask:101.49,bid:101.01,askD:102.420556,bidD:101.940556,trades:3,turnover:14727,issued:"2025-06-04",market:"TLN",type:"corp",callable:false},
+  {name:"Ignitis grupe 1.875% 10Y green",ticker:"IGNB0187528A",coupon:1.875,maturity:"2028-07-10",nominal:1000,accrued:1.109589,ask:null,bid:null,askD:null,bidD:null,trades:0,turnover:0,issued:"2018-07-10",market:"VLN",type:"corp",callable:false},
+  {name:"Arco Vara 8.8% 3Y bond",ticker:"ARCB088028A",coupon:8.8,maturity:"2028-09-24",nominal:100,accrued:1.148889,ask:102.95,bid:102.24,askD:104.098889,bidD:103.388889,trades:0,turnover:0,issued:"2025-09-24",market:"TLN",type:"corp",callable:false},
+  {name:"DelfinGroup 10% 4Y bond",ticker:"DGRB100028A",coupon:10,maturity:"2028-09-25",nominal:100,accrued:0.444444,ask:104,bid:102.555556,askD:104.444444,bidD:103,trades:0,turnover:0,issued:"2024-09-20",market:"RIG",type:"corp",callable:false},
+  {name:"Storent Holding 10% 3.5Y bond",ticker:"STOH100028A",coupon:10,maturity:"2028-10-25",nominal:100,accrued:0.444444,ask:99.95,bid:99.93,askD:100.394444,bidD:100.374444,trades:0,turnover:0,issued:"2025-04-25",market:"RIG",type:"corp",callable:false},
+  {name:"Eleving Group 5Y bond",ticker:"ELEV130028A",coupon:13,maturity:"2028-10-31",nominal:100,accrued:0.401685,ask:107.1,bid:106.25,askD:107.501685,bidD:106.651685,trades:1,turnover:2018,issued:"2023-10-31",market:"RIG",type:"corp",callable:true,callDate:"2026-10-31"},
+  {name:"Hepsor 9.5% 3Y bond",ticker:"HPRB095028A",coupon:9.5,maturity:"2028-11-26",nominal:1000,accrued:1.979167,ask:103.666,bid:101.51,askD:105.645167,bidD:103.489167,trades:0,turnover:0,issued:"2025-11-26",market:"TLN",type:"corp",callable:false},
+  {name:"Latvenergo 4.952% 6Y green bond",ticker:"ELEK0495229A",coupon:4.952,maturity:"2029-02-22",nominal:1000,accrued:4.802762,ask:null,bid:null,askD:null,bidD:null,trades:0,turnover:0,issued:"2023-02-22",market:"RIG",type:"corp",callable:false},
+  {name:"Liven 9.00% 4Y green bond",ticker:"LVNB090029A",coupon:9,maturity:"2029-03-19",nominal:1000,accrued:1.3,ask:104.99,bid:102.81,askD:106.29,bidD:104.11,trades:0,turnover:0,issued:"2025-03-19",market:"TLN",type:"corp",callable:false},
+  {name:"BluOr Bank 7.00% 7Y bond",ticker:"BORA070029A",coupon:7,maturity:"2029-06-01",nominal:1000,accrued:1.361111,ask:null,bid:null,askD:null,bidD:null,trades:0,turnover:0,issued:"2022-06-01",market:"RIG",type:"corp",callable:true,callDate:"2027-06-01"},
+  {name:"Storent Holding 10% 3.5Y bond",ticker:"STOH100029A",coupon:10,maturity:"2029-06-05",nominal:100,accrued:1.833333,ask:100,bid:null,askD:101.833333,bidD:null,trades:0,turnover:0,issued:"2025-12-05",market:"RIG",type:"corp",callable:false},
+  {name:"Summus Capital 8.00% 4Y bond",ticker:"SUMC080029A",coupon:8,maturity:"2029-06-30",nominal:1000,accrued:0.911111,ask:103,bid:101.95,askD:103.911111,bidD:102.861111,trades:0,turnover:0,issued:"2025-06-30",market:"TLN",type:"corp",callable:false},
+  {name:"Civinity 10% 4Y bond",ticker:"CIVB100029A",coupon:10,maturity:"2029-07-17",nominal:1000,accrued:0.690608,ask:106,bid:null,askD:106.690608,bidD:null,trades:0,turnover:0,issued:"2025-07-17",market:"VLN",type:"corp",callable:false},
+  {name:"Valst. inv. kap. 3.119% 4Y bond",ticker:"VIKA0311929A",coupon:3.119,maturity:"2029-09-24",nominal:1000,accrued:1.196329,ask:null,bid:null,askD:null,bidD:null,trades:0,turnover:0,issued:"2025-09-24",market:"VLN",type:"corp",callable:false},
+  {name:"CleanR Grupa 6.5% 4Y bond",ticker:"CRGB065029A",coupon:6.5,maturity:"2029-11-14",nominal:1000,accrued:-0.054167,ask:102.499,bid:100.75,askD:102.444833,bidD:100.695833,trades:0,turnover:0,issued:"2025-11-14",market:"RIG",type:"corp",callable:false},
+  {name:"AKROPOLIS GROUP 6% 5Y bond",ticker:"AKRB060030A",coupon:6,maturity:"2030-05-15",nominal:1000,accrued:4.471233,ask:106.25,bid:102,askD:110.721233,bidD:106.471233,trades:0,turnover:0,issued:"2025-05-15",market:"VLN",type:"corp",callable:false},
+  {name:"Ignitis grupe 2% 10Y bond",ticker:"IGNB020030A",coupon:2,maturity:"2030-05-21",nominal:1000,accrued:1.457534,ask:null,bid:null,askD:null,bidD:null,trades:0,turnover:0,issued:"2020-05-21",market:"VLN",type:"corp",callable:false},
+  {name:"Altum 3.576% 5Y bond",ticker:"ALTM035730A",coupon:3.576,maturity:"2030-05-30",nominal:1000,accrued:2.517896,ask:null,bid:null,askD:null,bidD:null,trades:0,turnover:0,issued:"2025-05-30",market:"RIG",type:"corp",callable:false},
+  {name:"Rigas udens 4% 5Y green bond",ticker:"H2O040030A",coupon:4,maturity:"2030-06-04",nominal:100,accrued:0.766667,ask:null,bid:100.7,askD:null,bidD:101.466667,trades:0,turnover:0,issued:"2025-06-04",market:"RIG",type:"corp",callable:false},
+  {name:"Eleving Group 9.5% 5Y bond",ticker:"ELEV095030A",coupon:9.5,maturity:"2030-10-24",nominal:1000,accrued:2.870879,ask:105.7,bid:105,askD:108.570879,bidD:107.870879,trades:0,turnover:0,issued:"2025-10-24",market:"RIG",type:"corp",callable:true,callDate:"2028-10-24"},
+  {name:"Latvenergo 3.612% 5Y green bond",ticker:"ELEK361230A",coupon:3.612,maturity:"2030-11-13",nominal:1000,accrued:0.89063,ask:99.60988,bid:null,askD:100.50051,bidD:null,trades:0,turnover:0,issued:"2025-11-13",market:"RIG",type:"corp",callable:false},
+  {name:"IuteCredit Finance 12% 5Y bond",ticker:"IUTE120030A",coupon:12,maturity:"2030-12-06",nominal:100,accrued:2.208791,ask:99.95,bid:99.91,askD:102.158791,bidD:102.118791,trades:11,turnover:37180,issued:"2025-06-06",market:"TLN",type:"corp",callable:true,callDate:"2028-06-06"},
+  {name:"Admirals Group 8.00% subord.bond",ticker:"ADMG080031A",coupon:8,maturity:"2031-02-05",nominal:100,accrued:0.133333,ask:98,bid:89.19,askD:98.133333,bidD:89.323333,trades:1,turnover:9513,issued:"2021-02-05",market:"TLN",type:"corp",callable:true,callDate:"2026-02-05"},
+  {name:"Coop Pank 5.5% bond",ticker:"CPAB055031A",coupon:5.5,maturity:"2031-03-31",nominal:1000,accrued:0.626389,ask:100.2,bid:100,askD:100.826389,bidD:100.626389,trades:1,turnover:8050,issued:"2021-03-31",market:"TLN",type:"corp",callable:true,callDate:"2026-03-31"},
+  {name:"Citadele banka 5% 10Y bond",ticker:"CBLB050031A",coupon:5,maturity:"2031-12-13",nominal:10000,accrued:0.824176,ask:101.25,bid:98.25,askD:102.074176,bidD:99.074176,trades:0,turnover:0,issued:"2021-12-13",market:"RIG",type:"corp",callable:true,callDate:"2026-12-13"},
+  {name:"Inbank 5.5% subord. bond",ticker:"INBB055031A",coupon:5.5,maturity:"2031-12-15",nominal:1000,accrued:0.656944,ask:99.99,bid:98.7,askD:100.646944,bidD:99.356944,trades:0,turnover:0,issued:"2021-12-15",market:"TLN",type:"corp",callable:true,callDate:"2026-12-15"},
+  {name:"Coop Pank 5% bond",ticker:"CPAB050032A",coupon:5,maturity:"2032-03-10",nominal:1000,accrued:0.569444,ask:99.9,bid:97.5,askD:100.469444,bidD:98.069444,trades:0,turnover:0,issued:"2022-03-10",market:"TLN",type:"corp",callable:true,callDate:"2027-03-10"},
+  {name:"Bigbank 8.00% subord.bond",ticker:"BIGB080032A",coupon:8,maturity:"2032-09-21",nominal:1000,accrued:1.111111,ask:105.6,bid:103.500001,askD:106.711111,bidD:104.611112,trades:0,turnover:0,issued:"2022-09-21",market:"TLN",type:"corp",callable:true,callDate:"2027-09-21"},
+  {name:"Bigbank 8.00% subord.bond",ticker:"BIGB080033A",coupon:8,maturity:"2033-02-16",nominal:1000,accrued:1.888889,ask:106,bid:105.01,askD:107.888889,bidD:106.898889,trades:1,turnover:2138,issued:"2023-02-16",market:"TLN",type:"corp",callable:true,callDate:"2028-02-16"},
+  {name:"Siauliu bankas 10.75% bond",ticker:"SABB107533A",coupon:10.75,maturity:"2033-06-22",nominal:1000,accrued:6.891781,ask:115,bid:108,askD:121.891781,bidD:114.891781,trades:0,turnover:0,issued:"2023-06-22",market:"VLN",type:"corp",callable:true,callDate:"2028-06-22"},
+  {name:"LHV Group 10.5% subord. bond",ticker:"LHVB105033A",coupon:10.5,maturity:"2033-09-29",nominal:1000,accrued:1.225,ask:117.38,bid:117.28,askD:118.605,bidD:118.505,trades:3,turnover:4742,issued:"2023-09-29",market:"TLN",type:"corp",callable:true,callDate:"2028-09-29"},
+  {name:"Bigbank 8.00% subord. bond",ticker:"BIGB080033B",coupon:8,maturity:"2033-11-30",nominal:1000,accrued:1.577778,ask:110,bid:105.04,askD:111.577778,bidD:106.617778,trades:0,turnover:0,issued:"2023-11-30",market:"TLN",type:"corp",callable:true,callDate:"2028-11-30"},
+  {name:"Inbank 9.00% subord. bond",ticker:"INBB090033A",coupon:9,maturity:"2033-12-13",nominal:1000,accrued:1.075,ask:109.9,bid:109.5,askD:110.975,bidD:110.575,trades:0,turnover:0,issued:"2023-12-13",market:"TLN",type:"corp",callable:true,callDate:"2028-12-13"},
+  {name:"Citadele Banka 8% 10Y bond",ticker:"CBLB080034A",coupon:8,maturity:"2034-04-05",nominal:10000,accrued:2.835165,ask:107.5,bid:105.5,askD:110.335165,bidD:108.335165,trades:0,turnover:0,issued:"2024-04-05",market:"RIG",type:"corp",callable:true,callDate:"2029-04-05"},
+  {name:"Siauliu bankas 7.7% 10Y bond",ticker:"SABB077034A",coupon:7.7,maturity:"2034-05-22",nominal:1000,accrued:1.689722,ask:105.76,bid:102.940278,askD:107.449722,bidD:104.63,trades:0,turnover:0,issued:"2024-05-22",market:"VLN",type:"corp",callable:true,callDate:"2029-05-22"},
+  {name:"Bigbank 7.00% subord. bond",ticker:"BIGB070034A",coupon:7,maturity:"2034-05-29",nominal:1000,accrued:1.088889,ask:103.8,bid:102.62,askD:104.888889,bidD:103.708889,trades:0,turnover:0,issued:"2024-05-29",market:"TLN",type:"corp",callable:true,callDate:"2029-05-29"},
+  {name:"BluOr Bank 10% 10Y bond",ticker:"BORA100034A",coupon:10,maturity:"2034-10-02",nominal:1000,accrued:1.083333,ask:107,bid:105.516667,askD:108.083333,bidD:106.6,trades:5,turnover:10658,issued:"2024-10-02",market:"RIG",type:"corp",callable:true,callDate:"2029-10-02"},
+  {name:"Bigbank 6.5% subord. bond",ticker:"BIGB065034A",coupon:6.5,maturity:"2034-10-23",nominal:1000,accrued:1.011111,ask:103.78,bid:102.05,askD:104.791111,bidD:103.061111,trades:0,turnover:0,issued:"2024-10-23",market:"TLN",type:"corp",callable:true,callDate:"2029-10-23"},
+  {name:"LHV Group 6.00% subord. bond",ticker:"LHVB060034A",coupon:6,maturity:"2034-11-15",nominal:1000,accrued:1.433333,ask:103.9,bid:102.7,askD:105.333333,bidD:104.133333,trades:3,turnover:13641,issued:"2024-11-15",market:"TLN",type:"corp",callable:true,callDate:"2029-11-15"},
+  {name:"Bigbank 6.5% subord. Bond",ticker:"BIGB065035A",coupon:6.5,maturity:"2035-06-27",nominal:1000,accrued:1.011111,ask:103.6,bid:102,askD:104.611111,bidD:103.011111,trades:0,turnover:0,issued:"2025-06-27",market:"TLN",type:"corp",callable:true,callDate:"2030-06-27"},
+  {name:"Inbank 6.25% subord. Bond",ticker:"INBB062535A",coupon:6.25,maturity:"2035-10-09",nominal:1000,accrued:0.746528,ask:104.99,bid:null,askD:105.736528,bidD:null,trades:0,turnover:0,issued:"2025-10-09",market:"TLN",type:"corp",callable:true,callDate:"2030-10-09"},
+  {name:"URBO 7% 10Y bond",ticker:"URBO070035A",coupon:7,maturity:"2035-10-21",nominal:1000,accrued:0.388889,ask:101.399,bid:100,askD:101.787889,bidD:100.388889,trades:0,turnover:0,issued:"2025-10-21",market:"VLN",type:"corp",callable:true,callDate:"2030-10-21"},
+  {name:"Vytis Reno Loans 28Y bond",ticker:"DNMFFLOT53A",coupon:3.234,maturity:"2053-11-15",nominal:100000,accrued:-0.035933,ask:null,bid:null,askD:null,bidD:null,trades:0,turnover:0,issued:"2025-12-17",market:"VLN",type:"corp",callable:false},
+
+  // ===== GOVERNMENT BONDS =====
+  {name:"Lithuanian Gov. 5Y Bond 65007",ticker:"LTGB00026C",coupon:0,maturity:"2026-06-02",nominal:100,accrued:0,ask:null,bid:null,askD:null,bidD:99.33,trades:0,turnover:0,issued:"2021-06-02",market:"VLN",type:"gov",callable:false},
+  {name:"Lithuanian Gov. 3Y Bond 63010",ticker:"LTGB39026D",coupon:3.9,maturity:"2026-08-02",nominal:100,accrued:2.0622,ask:null,bid:100.77,askD:null,bidD:102.8322,trades:0,turnover:0,issued:"2023-08-02",market:"VLN",type:"gov",callable:false},
+  {name:"Estonian Gov. 2Y bond",ticker:"ETGB033026A",coupon:3.3,maturity:"2026-09-16",nominal:100,accrued:1.338082,ask:100.7,bid:100.6,askD:102.038082,bidD:101.938082,trades:1,turnover:102,issued:"2024-09-16",market:"TLN",type:"gov",callable:false},
+  {name:"Lithuanian Gov. 7Y Bond 67004",ticker:"LTGB01026A",coupon:0.1,maturity:"2026-11-27",nominal:100,accrued:0.0208,ask:null,bid:98.3,askD:null,bidD:98.3208,trades:0,turnover:0,issued:"2019-11-27",market:"VLN",type:"gov",callable:false},
+  {name:"Lithuanian Gov. 10Y Bond 61007",ticker:"LTGB11027A",coupon:1.1,maturity:"2027-04-26",nominal:100,accrued:0.877,ask:null,bid:98.43,askD:null,bidD:99.307,trades:0,turnover:0,issued:"2017-04-26",market:"VLN",type:"gov",callable:false},
+  {name:"Latv Gov. 7-year T-bond 57018",ticker:"LVGB000027A",coupon:0,maturity:"2027-07-03",nominal:1000,accrued:0,ask:null,bid:null,askD:null,bidD:null,trades:0,turnover:0,issued:"2020-07-03",market:"RIG",type:"gov",callable:false},
+  {name:"Lithuanian Gov. 5Y Bond 65008",ticker:"LTGB23027B",coupon:2.3,maturity:"2027-07-13",nominal:100,accrued:1.3422,ask:null,bid:99.75,askD:null,bidD:101.0922,trades:0,turnover:0,issued:"2022-07-13",market:"VLN",type:"gov",callable:false},
+  {name:"Lithuanian Gov. 7Y Bond 67005",ticker:"LTGB00028B",coupon:0,maturity:"2028-03-03",nominal:100,accrued:0,ask:null,bid:null,askD:null,bidD:null,trades:0,turnover:0,issued:"2021-03-03",market:"VLN",type:"gov",callable:false},
+  {name:"Lith. Gov. 10Y Green Bond 61030",ticker:"LTGGB12028A",coupon:1.2,maturity:"2028-05-03",nominal:100,accrued:0.9337,ask:null,bid:null,askD:null,bidD:null,trades:0,turnover:0,issued:"2018-05-03",market:"VLN",type:"gov",callable:false},
+  {name:"Lithuanian Gov. 3Y Bond 13325",ticker:"LTGB27028D",coupon:2.7,maturity:"2028-08-05",nominal:100,accrued:1.4055,ask:null,bid:null,askD:null,bidD:null,trades:0,turnover:0,issued:"2025-02-05",market:"VLN",type:"gov",callable:false},
+  {name:"Lithuanian Gov. 10Y Bond 61008",ticker:"LTGB02029A",coupon:0.2,maturity:"2029-08-28",nominal:100,accrued:0.0915,ask:null,bid:null,askD:null,bidD:null,trades:0,turnover:0,issued:"2019-08-28",market:"VLN",type:"gov",callable:false},
+  {name:"Lithuanian Gov. 7Y Bond 67006",ticker:"LTGB24029B",coupon:2.4,maturity:"2029-12-15",nominal:100,accrued:0.3814,ask:98.557,bid:null,askD:98.9384,bidD:null,trades:0,turnover:0,issued:"2022-06-15",market:"VLN",type:"gov",callable:false},
+  {name:"Lithuanian Gov. 12Y Bond 61201",ticker:"LTGB03032A",coupon:0.3,maturity:"2032-02-12",nominal:100,accrued:0.2992,ask:null,bid:null,askD:null,bidD:null,trades:0,turnover:0,issued:"2020-02-12",market:"VLN",type:"gov",callable:false},
+];
+
+// ==================== YTM / YTC CALCULATIONS ====================
+
+function daysBetween(d1, d2) {
+  return (d2 - d1) / (1000 * 60 * 60 * 24);
+}
+
+function yearFrac(d1, d2) {
+  return daysBetween(d1, d2) / 365.25;
+}
+
+// Newton-Raphson YTM calculation
+// dirtyPrice = sum[ C / (1+y)^ti ] + 100 / (1+y)^T
+// where C = coupon/freq per period, ti = time to each cashflow in years
+function calcYTM(dirtyPrice, couponRate, settlementDate, maturityDate, freq = 1) {
+  if (!dirtyPrice || dirtyPrice <= 0 || dirtyPrice > 300) return null;
+  const matDate = new Date(maturityDate);
+  const T = yearFrac(settlementDate, matDate);
+  if (T <= 0.01) return null;
+
+  const C = couponRate / freq; // coupon per period as % of face
+
+  // Build cashflow schedule
+  const cashflows = [];
+  let cfDate = new Date(matDate);
+  while (cfDate > settlementDate) {
+    const t = yearFrac(settlementDate, cfDate);
+    cashflows.unshift({ t, cf: C });
+    cfDate = new Date(cfDate);
+    cfDate.setMonth(cfDate.getMonth() - 12 / freq);
+  }
+  // Add principal to last cashflow
+  if (cashflows.length > 0) {
+    cashflows[cashflows.length - 1].cf += 100;
+  } else {
+    // Zero coupon or very short
+    const t = yearFrac(settlementDate, matDate);
+    cashflows.push({ t, cf: 100 + C });
+  }
+
+  // Newton-Raphson
+  let y = (couponRate + (100 - dirtyPrice) / T) / ((dirtyPrice + 100) / 2) || 0.05;
+  y = Math.max(-0.5, Math.min(y, 2));
+
+  for (let iter = 0; iter < 100; iter++) {
+    let pv = 0, dpv = 0;
+    for (const { t, cf } of cashflows) {
+      const disc = Math.pow(1 + y, t);
+      pv += cf / disc;
+      dpv -= t * cf / (disc * (1 + y));
+    }
+    const f = pv - dirtyPrice;
+    if (Math.abs(f) < 1e-10) break;
+    if (Math.abs(dpv) < 1e-15) break;
+    const dy = f / dpv;
+    y -= dy;
+    y = Math.max(-0.99, Math.min(y, 5));
+    if (Math.abs(dy) < 1e-10) break;
+  }
+
+  return isFinite(y) && y > -0.99 && y < 5 ? y * 100 : null;
+}
+
+function calcYTC(dirtyPrice, couponRate, settlementDate, callDateStr, freq = 1) {
+  if (!callDateStr || !dirtyPrice || dirtyPrice <= 0) return null;
+  const callDate = new Date(callDateStr);
+  // Call at par (100)
+  return calcYTM(dirtyPrice, couponRate, settlementDate, callDateStr, freq);
+}
+
+// ==================== PROCESS BONDS ====================
+
+function processBonds() {
+  const settlement = new Date(TODAY);
+  settlement.setDate(settlement.getDate() + 2); // T+2
+
+  return rawBonds.map(b => {
+    const matDate = new Date(b.maturity);
+    const yrsToMat = yearFrac(settlement, matDate);
+
+    // Dirty prices: use provided dirty or calculate from clean + accrued
+    let bidDirty = b.bidD;
+    let askDirty = b.askD;
+    if (!bidDirty && b.bid != null) bidDirty = b.bid + (b.accrued || 0);
+    if (!askDirty && b.ask != null) askDirty = b.ask + (b.accrued || 0);
+
+    const ytmBid = b.bid != null ? calcYTM(bidDirty, b.coupon, settlement, b.maturity) : null;
+    const ytmAsk = b.ask != null ? calcYTM(askDirty, b.coupon, settlement, b.maturity) : null;
+
+    const bidAskSpread = (ytmBid != null && ytmAsk != null) ? (ytmBid - ytmAsk) * 100 : null; // in bp
+
+    // Call calculations
+    let callDate = b.callDate || null;
+    let yrsToCall = null;
+    let ytcBid = null;
+    let ytcAsk = null;
+
+    if (callDate) {
+      const cd = new Date(callDate);
+      yrsToCall = yearFrac(settlement, cd);
+      if (yrsToCall > 0.01) {
+        ytcBid = bidDirty ? calcYTC(bidDirty, b.coupon, settlement, callDate) : null;
+        ytcAsk = askDirty ? calcYTC(askDirty, b.coupon, settlement, callDate) : null;
+      }
+    }
+
+    return {
+      ...b,
+      yrsToMat: yrsToMat > 0 ? yrsToMat : 0,
+      bidDirty,
+      askDirty,
+      ytmBid,
+      ytmAsk,
+      bidAskSpread,
+      callDate,
+      yrsToCall: yrsToCall > 0 ? yrsToCall : null,
+      ytcBid,
+      ytcAsk,
+    };
+  });
+}
+
+// ==================== RENDERING ====================
+
+let bonds = processBonds();
+let filteredBonds = [...bonds];
+let sortCol = 'ytmBid';
+let sortDir = -1; // descending
+
+function fmt(v, dec = 2) {
+  if (v == null || isNaN(v)) return '<span class="na-cell">—</span>';
+  return v.toFixed(dec);
+}
+
+function fmtYield(v) {
+  if (v == null || isNaN(v)) return '<span class="na-cell">—</span>';
+  const cls = v >= 10 ? 'yield-high' : v >= 0 ? 'yield-positive' : 'yield-negative';
+  return `<span class="yield-cell ${cls}">${v.toFixed(3)}</span>`;
+}
+
+function fmtSpread(v) {
+  if (v == null || isNaN(v)) return '<span class="na-cell">—</span>';
+  return `<span class="spread-cell">${v.toFixed(0)}</span>`;
+}
+
+function fmtDate(d) {
+  if (!d) return '<span class="na-cell">—</span>';
+  const dt = new Date(d);
+  return dt.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function typeBadge(t) {
+  const map = {
+    corp: ['CORP', 'badge-corp'],
+    gov: ['GOV', 'badge-gov'],
+    fn: ['FN', 'badge-fn'],
+    fnf: ['FNF', 'badge-fnf'],
+  };
+  const [label, cls] = map[t] || ['?', ''];
+  return `<span class="badge ${cls}">${label}</span>`;
+}
+
+function maturityClass(yrs) {
+  if (yrs < 1.5) return 'maturity-near';
+  if (yrs < 5) return 'maturity-mid';
+  return 'maturity-far';
+}
+
+function renderTable() {
+  const tbody = document.getElementById('bondTableBody');
+
+  // Sort
+  filteredBonds.sort((a, b) => {
+    let va = a[sortCol], vb = b[sortCol];
+    if (va == null && vb == null) return 0;
+    if (va == null) return 1;
+    if (vb == null) return -1;
+    if (typeof va === 'string') return sortDir * va.localeCompare(vb);
+    return sortDir * (va - vb);
+  });
+
+  tbody.innerHTML = filteredBonds.map(b => `
+    <tr>
+      <td>${typeBadge(b.type)}</td>
+      <td><span class="bond-name" title="${b.name}">${b.name}</span></td>
+      <td class="ticker-cell">${b.ticker}</td>
+      <td class="${b.coupon >= 8 ? 'coupon-high' : ''}">${fmt(b.coupon, 3)}</td>
+      <td class="${maturityClass(b.yrsToMat)}">${fmtDate(b.maturity)}</td>
+      <td class="${maturityClass(b.yrsToMat)}">${fmt(b.yrsToMat, 2)}</td>
+      <td>${b.nominal ? b.nominal.toLocaleString() : '—'}</td>
+      <td>${fmt(b.accrued, 4)}</td>
+      <td>${b.bid != null ? fmt(b.bid, 2) : '<span class="na-cell">—</span>'}</td>
+      <td>${b.ask != null ? fmt(b.ask, 2) : '<span class="na-cell">—</span>'}</td>
+      <td>${b.bidDirty != null ? fmt(b.bidDirty, 3) : '<span class="na-cell">—</span>'}</td>
+      <td>${b.askDirty != null ? fmt(b.askDirty, 3) : '<span class="na-cell">—</span>'}</td>
+      <td>${fmtYield(b.ytmBid)}</td>
+      <td>${fmtYield(b.ytmAsk)}</td>
+      <td>${fmtSpread(b.bidAskSpread)}</td>
+      <td>${b.callDate ? fmtDate(b.callDate) : '<span class="na-cell">—</span>'}</td>
+      <td>${b.yrsToCall != null ? fmt(b.yrsToCall, 2) : '<span class="na-cell">—</span>'}</td>
+      <td>${fmtYield(b.ytcBid)}</td>
+      <td>${fmtYield(b.ytcAsk)}</td>
+      <td>${b.trades}</td>
+      <td>${b.turnover ? b.turnover.toLocaleString() : '0'}</td>
+      <td>${b.market}</td>
+    </tr>
+  `).join('');
+
+  document.getElementById('footerCount').textContent = `Showing ${filteredBonds.length} of ${bonds.length} issues`;
+  updateStats();
+}
+
+function updateStats() {
+  const shown = filteredBonds;
+  document.getElementById('statTotal').textContent = shown.length;
+
+  const coupons = shown.filter(b => b.coupon > 0).map(b => b.coupon);
+  document.getElementById('statCoupon').textContent = coupons.length ? (coupons.reduce((s,v)=>s+v,0)/coupons.length).toFixed(2) + '%' : '—';
+
+  const ytmBids = shown.filter(b => b.ytmBid != null).map(b => b.ytmBid);
+  document.getElementById('statYtmBid').textContent = ytmBids.length ? (ytmBids.reduce((s,v)=>s+v,0)/ytmBids.length).toFixed(2) + '%' : '—';
+
+  const ytmAsks = shown.filter(b => b.ytmAsk != null).map(b => b.ytmAsk);
+  document.getElementById('statYtmAsk').textContent = ytmAsks.length ? (ytmAsks.reduce((s,v)=>s+v,0)/ytmAsks.length).toFixed(2) + '%' : '—';
+
+  const mats = shown.map(b => b.yrsToMat).sort((a,b) => a-b);
+  document.getElementById('statMaturity').textContent = mats.length ? mats[Math.floor(mats.length/2)].toFixed(1) + 'y' : '—';
+
+  const spreads = shown.filter(b => b.bidAskSpread != null).map(b => b.bidAskSpread);
+  document.getElementById('statSpread').textContent = spreads.length ? (spreads.reduce((s,v)=>s+v,0)/spreads.length).toFixed(0) + ' bp' : '—';
+
+  const quoted = shown.filter(b => b.bid != null && b.ask != null).length;
+  document.getElementById('statQuoted').textContent = `${quoted} / ${shown.length}`;
+}
+
+// ==================== INTERACTIVITY ====================
+
+// Search
+document.getElementById('searchInput').addEventListener('input', e => {
+  applyFilters();
+});
+
+// Filter buttons
+let activeFilter = 'all';
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeFilter = btn.dataset.filter;
+    applyFilters();
+  });
+});
+
+function applyFilters() {
+  const search = document.getElementById('searchInput').value.toLowerCase();
+  filteredBonds = bonds.filter(b => {
+    if (activeFilter !== 'all' && b.type !== activeFilter) return false;
+    if (search && !b.name.toLowerCase().includes(search) && !b.ticker.toLowerCase().includes(search)) return false;
+    return true;
+  });
+  renderTable();
+}
+
+// Sorting
+document.querySelectorAll('thead tr:last-child th').forEach(th => {
+  th.addEventListener('click', () => {
+    const col = th.dataset.col;
+    if (!col) return;
+    if (sortCol === col) {
+      sortDir *= -1;
+    } else {
+      sortCol = col;
+      sortDir = -1;
+    }
+    document.querySelectorAll('thead tr:last-child th').forEach(t => t.classList.remove('sorted'));
+    th.classList.add('sorted');
+    renderTable();
+  });
+});
+
+// Initial render
+renderTable();
+</script>
+</body>
+</html>
